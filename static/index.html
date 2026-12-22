@@ -568,10 +568,10 @@
     <main class="main">
       <header class="header-bar">
         <div>
-          <h2>Hệ thống 4 Dự án Thực hành</h2>
+          <h2>Hệ thống Dự án Thực hành</h2>
           <div class="header-sub">Hỗ trợ vào trực tiếp ở Chế độ khách hoặc đồng bộ phiên qua SSO.</div>
         </div>
-        <div class="port-badge">Central Hub :8080</div>
+        <div class="port-badge">Central Hub</div>
       </header>
 
       <section class="flow-strip" aria-label="Luồng hoạt động hệ thống">
@@ -579,14 +579,14 @@
           <span class="flow-num">01</span>
           <div>
             <strong>Guest Mode</strong>
-            <span>Mở thẳng 4 app, không ghi DB</span>
+            <span> Vào 4 dự án</span>
           </div>
         </div>
         <div class="flow-arrow">→</div>
         <div class="flow-step">
           <span class="flow-num">02</span>
           <div>
-            <strong>SSO Hub (:8010)</strong>
+            <strong>SSO Hub</strong>
             <span>Cấp token &amp; API Key chung</span>
           </div>
         </div>
@@ -607,7 +607,7 @@
         </div>
         <div class="kpi-item">
           <strong>1 SSO</strong>
-          <span>Xác thực chung tại cổng :8010</span>
+          <span>Xác thực chung tại cổng</span>
         </div>
         <div class="kpi-item">
           <strong>Guest + Auth</strong>
@@ -732,7 +732,7 @@
       if (token) {
         el.innerHTML = `<strong style="color:#047857;">● Đã có token SSO cục bộ</strong><br><span style="font-size:12px;color:#64748b;">Mở dự án sẽ tự đồng bộ phiên đăng nhập.</span>`;
       } else {
-        el.innerHTML = `<strong style="color:#334155;">○ Chế độ khách</strong><br><span style="font-size:12px;color:#64748b;">Vào thẳng 4 dự án dùng thử, không lưu lịch sử.</span>`;
+        el.innerHTML = `<strong style="color:#334155;">○ Chế độ khách</strong><br><span style="font-size:12px;color:#64748b;">Vào 4 dự án, không lưu lịch sử.</span>`;
       }
     }
 
