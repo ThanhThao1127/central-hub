@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import re
 from pathlib import Path
 import httpx
 from fastapi import FastAPI
@@ -12,11 +13,18 @@ logger = logging.getLogger("central_hub")
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
-SSO_URL = os.getenv("SSO_URL", "https://central-sso.onrender.com")
-DA1_URL = os.getenv("DA1_URL", "https://iris-fastapi-5myq.onrender.com")
-DA2_URL = os.getenv("DA2_URL", "https://breast-cancer-svm-api-f3vr.onrender.com")
-DA3_URL = os.getenv("DA3_URL", "https://air-quality-forecast-platform-818y.onrender.com")
-DA4_URL = os.getenv("DA4_URL", "https://moviematch-kxlm.onrender.com")
+
+def _clean_url(raw: str) -> str:
+    s = (raw or "").strip().strip('"').strip("'")
+    m = re.search(r"https?://[^\s\)\]>\"']+", s)
+    return (m.group(0) if m else s).rstrip("/")
+
+
+SSO_URL = _clean_url(os.getenv("SSO_URL", "https://central-sso.onrender.com"))
+DA1_URL = _clean_url(os.getenv("DA1_URL", "https://iris-fastapi-5myq.onrender.com"))
+DA2_URL = _clean_url(os.getenv("DA2_URL", "https://breast-cancer-svm-api-f3vr.onrender.com"))
+DA3_URL = _clean_url(os.getenv("DA3_URL", "https://air-quality-forecast-platform-818y.onrender.com"))
+DA4_URL = _clean_url(os.getenv("DA4_URL", "https://moviematch-kxlm.onrender.com"))
 
 SERVICES = [
     {"id": "sso", "name": "Central SSO", "url": SSO_URL, "health_paths": ("/health", "/")},
