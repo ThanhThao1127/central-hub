@@ -1,9 +1,13 @@
+import asyncio
+import logging
 import os
 from pathlib import Path
 import httpx
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+
+logger = logging.getLogger("central_hub")
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -15,11 +19,11 @@ DA3_URL = os.getenv("DA3_URL", "https://air-quality-forecast-platform-818y.onren
 DA4_URL = os.getenv("DA4_URL", "https://moviematch-kxlm.onrender.com")
 
 SERVICES = [
-    {"id": "sso", "name": "Central SSO", "url": SSO_URL, "health_path": "/health"},
-    {"id": "da1", "name": "Iris Classification (da1)", "url": DA1_URL, "health_path": "/health"},
-    {"id": "da2", "name": "Breast Cancer SVM (da2)", "url": DA2_URL, "health_path": "/health"},
-    {"id": "da3", "name": "Air Quality Forecast (da3)", "url": DA3_URL, "health_path": "/health"},
-    {"id": "da4", "name": "MovieMatch (da4)", "url": DA4_URL, "health_path": "/health"},
+    {"id": "sso", "name": "Central SSO", "url": SSO_URL, "health_paths": ("/health", "/")},
+    {"id": "da1", "name": "Iris Classification (da1)", "url": DA1_URL, "health_paths": ("/health", "/")},
+    {"id": "da2", "name": "Breast Cancer SVM (da2)", "url": DA2_URL, "health_paths": ("/health", "/")},
+    {"id": "da3", "name": "Air Quality Forecast (da3)", "url": DA3_URL, "health_paths": ("/health", "/")},
+    {"id": "da4", "name": "MovieMatch (da4)", "url": DA4_URL, "health_paths": ("/health", "/")},
 ]
 
 app = FastAPI(
@@ -36,6 +40,11 @@ def home():
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.head("/")
+def home_head():
+    return FileResponse(STATIC_DIR / "index.html")
+
+
 @app.get("/api/config")
 def get_config():
     return {
@@ -49,28 +58,41 @@ def get_config():
     }
 
 
+async def _probe_service(client: httpx.AsyncClient, svc: dict) -> dict:
+    base_url = svc["url"].rstrip("/")
+    last_status = None
+    last_error = None
+
+    for path in svc["health_paths"]:
+        target = f"{base_url}{path}"
+        try:
+            resp = await client.get(target)
+            last_status = resp.status_code
+            if resp.status_code < 500 and resp.status_code != 404:
+                return {
+                    "id": svc["id"],
+                    "name": svc["name"],
+                    "url": svc["url"],
+                    "online": True,
+                    "status_code": resp.status_code,
+                }
+        except Exception as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            logger.warning("Status probe failed for %s (%s): %s", svc["id"], target, last_error)
+
+    return {
+        "id": svc["id"],
+        "name": svc["name"],
+        "url": svc["url"],
+        "online": False,
+        "status_code": last_status,
+        "error": last_error,
+    }
+
+
 @app.get("/api/status")
 async def check_status():
-    results = []
-    async with httpx.AsyncClient(timeout=2.5) as client:
-        for svc in SERVICES:
-            target = f"{svc['url'].rstrip('/')}{svc['health_path']}"
-            try:
-                resp = await client.get(target)
-                online = resp.status_code < 500
-                results.append({
-                    "id": svc["id"],
-                    "name": svc["name"],
-                    "url": svc["url"],
-                    "online": online,
-                    "status_code": resp.status_code,
-                })
-            except Exception:
-                results.append({
-                    "id": svc["id"],
-                    "name": svc["name"],
-                    "url": svc["url"],
-                    "online": False,
-                    "status_code": None,
-                })
-    return {"services": results}
+    timeout = httpx.Timeout(connect=6.0, read=10.0, write=6.0, pool=6.0)
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+        results = await asyncio.gather(*(_probe_service(client, svc) for svc in SERVICES))
+    return {"services": list(results)}
